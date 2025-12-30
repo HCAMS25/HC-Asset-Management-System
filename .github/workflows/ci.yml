@@ -1,0 +1,82 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, develop, 'feature/**']
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-and-test:
+    name: Lint and Type Check
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          
+      - name: Install dependencies
+        run: npm ci
+        
+      - name: Run ESLint
+        run: npm run lint
+        
+      - name: Type check
+        run: npx tsc --noEmit
+        
+      - name: Build application
+        run: npm run build
+        env:
+          NODE_ENV: production
+          
+  database-migrations:
+    name: Validate Database Migrations
+    runs-on: ubuntu-latest
+    
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MYSQL_ROOT_PASSWORD: root_password
+          MYSQL_DATABASE: fams_test
+          MYSQL_USER: fams_user
+          MYSQL_PASSWORD: test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Wait for MariaDB
+        run: |
+          for i in {1..30}; do
+            if mysqladmin ping -h"127.0.0.1" --silent; then
+              echo "MariaDB is up"
+              break
+            fi
+            echo "Waiting for MariaDB..."
+            sleep 2
+          done
+          
+      - name: Run database schema
+        run: |
+          mysql -h 127.0.0.1 -u fams_user -ptest_password fams_test < database/schema.sql
+          mysql -h 127.0.0.1 -u fams_user -ptest_password fams_test < database/additional-tables.sql
+          mysql -h 127.0.0.1 -u fams_user -ptest_password fams_test < database/complete-schema.sql
+          mysql -h 127.0.0.1 -u fams_user -ptest_password fams_test < database/optimized-views.sql
+          
+      - name: Validate schema
+        run: |
+          mysql -h 127.0.0.1 -u fams_user -ptest_password fams_test -e "SHOW TABLES;"
