@@ -1810,7 +1810,7 @@ export default function AdminPage() {
                             id="api-key"
                             type={showApiKeys["main"] ? "text" : "password"}
                             placeholder="sk_live_••••••••••••••••"
-                            defaultValue="sk_live_aBcDeFgHiJkLmNoPqRsTuVwXyZ123456"
+                            defaultValue="sk_live_******"
                           />
                         </div>
                         <Button variant="outline" size="icon" onClick={() => toggleApiKeyVisibility("main")}>
